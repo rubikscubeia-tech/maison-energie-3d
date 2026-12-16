@@ -9,6 +9,6 @@
 
 Les 3 tests originaux de Muse passent toujours. Les 5 nouveaux tests passent aussi.
 
-Commande : `python3 test_simulateur.py && python3 tests_supp.py`
+Commande : `python test_simulateur.py && python tests_supp.py`
 
-Résultat : Tous les tests passent (8/8).
+Résultat réel (Windows, Python 3.12) : code 0 — `Tous les tests passent (6/6).` puis `Tous les tests supplémentaires passent (5/5).`
