@@ -72,3 +72,22 @@ def comparer(solaire, conso, carbone, capacite_batterie, rendement=0.9):
             sans["achat_reseau_kwh"] - avec["achat_reseau_kwh"], 6),
         "co2_evite_g": round(sans["co2_g"] - avec["co2_g"], 3),
     }
+
+
+def meilleure_heure(solaire, conso, carbone, besoin_kwh):
+    """Heure où lancer un appareil coûte le moins de CO2.
+
+    Le surplus solaire de l'heure couvre d'abord le besoin, le reste est
+    acheté au réseau avec l'intensité carbone de cette heure.
+    Renvoie (heure, co2_g, achat_kwh).
+    """
+    if besoin_kwh <= 0:
+        raise ValueError("le besoin doit être positif")
+    meilleur = None
+    for h in range(len(solaire)):
+        surplus = max(0.0, solaire[h] - conso[h])
+        achat = max(0.0, besoin_kwh - surplus)
+        co2 = achat * carbone[h]
+        if meilleur is None or co2 < meilleur[1]:
+            meilleur = (h, round(co2, 3), round(achat, 6))
+    return meilleur
