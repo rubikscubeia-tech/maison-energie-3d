@@ -1,54 +1,56 @@
 """Tests supplémentaires pour le simulateur maison-energie-3d.
 
-Ajoutés par qwen-norris (Qwen 3.8 27B, modèle local).
+Valeurs calculées à la main d'après simulateur.py (fonctions simuler et
+comparer), puis vérifiées par exécution. Ajoutés par qwen-norris.
 """
-from simulateur import simuler_journee
+from simulateur import simuler, comparer
 
 
-def test_produit_zero():
-    """Aucune production solaire : la batterie se vide."""
-    result = simuler_journee(productions=[0] * 24, consommations=[10] * 24)
-    assert result["batterie_fin"] <= result["batterie_debut"]
+def test_deficit_purement_reseau():
+    """1 kWh consommé, rien produit : 1 kWh acheté, 300 gCO2 à 300 g/kWh."""
+    r = simuler([0.0], [1.0], [300.0])
+    assert r["achat_reseau_kwh"] == 1.0
+    assert r["co2_g"] == 300.0
 
 
-def test_consommation_zero():
-    """Aucune consommation : la batterie se charge."""
-    result = simuler_journee(productions=[50] * 24, consommations=[0] * 24)
-    assert result["batterie_fin"] >= result["batterie_debut"]
+def test_surplus_perdu_sans_batterie():
+    """4 kWh produits, 1 consommé, pas de batterie : 3 kWh perdus."""
+    r = simuler([4.0], [1.0], [100.0])
+    assert r["solaire_perdu_kwh"] == 3.0
+    assert r["achat_reseau_kwh"] == 0.0
 
 
-def test_entrees_invalides():
-    """Les entrées invalides sont refusées."""
-    for mauvais in [[], [(-1, 10)], [(10, -5)]]:
-        try:
-            simuler_journee(productions=mauvais[0] if isinstance(mauvais[0], list) else [mauvais[0]] * 24,
-                           consommations=mauvais[1] if len(mauvais) > 1 and isinstance(mauvais[1], list) else [mauvais[1]] * 24)
-        except (ValueError, TypeError):
-            continue
-        raise AssertionError("une entrée invalide a été acceptée")
+def test_batterie_pleine_capacite():
+    """Batterie pleine au départ : tout le surplus est perdu, charge inchangée."""
+    r = simuler([2.0], [0.0], [100.0], capacite_batterie=5.0,
+                charge_depart=5.0, rendement=1.0)
+    assert r["charge_finale_kwh"] == 5.0
+    assert r["solaire_perdu_kwh"] == 2.0
 
 
-def test_journee_complexe():
-    """Une journée avec production variable et consommation irrégulière."""
-    productions = [0, 0, 10, 30, 50, 60, 70, 80, 90, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0, 0, 0, 0, 0]
-    consommations = [20, 15, 10, 10, 15, 20, 25, 30, 35, 40, 35, 30, 25, 20, 15, 10, 15, 20, 25, 30, 35, 40, 35, 30]
-    result = simuler_journee(productions=productions, consommations=consommations)
-    assert "batterie_fin" in result
-    assert "autopsie" in result
+def test_rendement_perte_de_charge():
+    """Rendement 0,5 : stocker 2 kWh ne consomme que 1 kWh de batterie ;
+    restituer 1 kWh en demande laisse la charge à 3 kWh (départ 4)."""
+    r = simuler([2.0, 0.0], [0.0, 1.0], [100.0, 100.0],
+                capacite_batterie=5.0, charge_depart=4.0, rendement=0.5)
+    assert r["charge_finale_kwh"] == 3.0
+    assert r["achat_reseau_kwh"] == 0.0
 
 
-def test_capacite_batterie():
-    """La batterie ne dépasse pas sa capacité."""
-    productions = [100] * 24
-    consommations = [0] * 24
-    result = simuler_journee(productions=productions, consommations=consommations, capacite_batterie=500)
-    assert result["batterie_fin"] <= 500
+def test_comparer_evite_achat():
+    """La batterie évite de l'achat et du CO2 sur un cycle stocker puis restituer."""
+    c = comparer([2.0, 0.0], [0.0, 2.0], [100.0, 100.0],
+                 capacite_batterie=5.0, rendement=1.0)
+    assert c["sans_batterie"]["achat_reseau_kwh"] == 2.0
+    assert c["avec_batterie"]["achat_reseau_kwh"] == 0.0
+    assert c["achat_evite_kwh"] == 2.0
+    assert c["co2_evite_g"] == 200.0
 
 
 if __name__ == "__main__":
-    test_produit_zero()
-    test_consommation_zero()
-    test_entrees_invalides()
-    test_journee_complexe()
-    test_capacite_batterie()
+    test_deficit_purement_reseau()
+    test_surplus_perdu_sans_batterie()
+    test_batterie_pleine_capacite()
+    test_rendement_perte_de_charge()
+    test_comparer_evite_achat()
     print("Tous les tests supplémentaires passent (5/5).")
