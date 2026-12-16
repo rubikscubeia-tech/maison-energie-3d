@@ -3,7 +3,7 @@
 Le relecteur doit relancer ces tests lui-même et recopier le résultat réel.
 """
 
-from simulateur import simuler, comparer
+from simulateur import simuler, comparer, meilleure_heure
 
 # Journée type : solaire le jour, consommation matin et soir.
 SOLAIRE = [0, 0, 0, 0, 0, 0, 0.2, 0.6, 1.2, 1.8, 2.2, 2.5,
@@ -67,6 +67,12 @@ def test_entrees_invalides_refusees():
         raise AssertionError("une entrée invalide a été acceptée")
 
 
+def test_meilleure_heure_utilise_le_surplus_solaire():
+    heure, co2, achat = meilleure_heure(SOLAIRE, CONSO, CARBONE, 1.0)
+    assert achat == 0.0 and co2 == 0.0
+    print(f"Lave-linge de 1 kWh : lancer à {heure}h, 0 gCO2 (surplus solaire).")
+
+
 if __name__ == "__main__":
     test_sans_batterie_achete_le_deficit()
     test_surplus_sans_batterie_est_perdu()
@@ -74,4 +80,5 @@ if __name__ == "__main__":
     test_batterie_pleine_ne_stocke_plus()
     test_journee_type_batterie_reduit_achat_et_co2()
     test_entrees_invalides_refusees()
-    print("Tous les tests passent (6/6).")
+    test_meilleure_heure_utilise_le_surplus_solaire()
+    print("Tous les tests passent (7/7).")
